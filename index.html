@@ -341,12 +341,14 @@
       height: 100%;
     }
     .bingo-cell {
-      border: 2px solid var(--border);
+      border: 2px solid #cbd5e1;
       border-radius: 12px;
       background: #fff;
-      color: var(--text);
-      font-size: clamp(1rem, 4vw, 1.35rem);
-      font-weight: 800;
+      color: #0f172a;
+      font-size: clamp(1.25rem, 4.8vw, 1.85rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
       cursor: pointer;
     }
     .bingo-cell.checked { background: #dbeafe; border-color: var(--primary); color: #1d4ed8; }
@@ -393,18 +395,20 @@
       overflow: hidden;
     }
     .sudoku-cell {
-      border: 1px solid #cbd5e1;
+      border: 1px solid #94a3b8;
       background: #fff;
-      font-weight: 700;
-      font-size: clamp(0.95rem, 3.5vw, 1.25rem);
+      color: #1d4ed8;
+      font-weight: 800;
+      font-size: clamp(1.2rem, 4.6vw, 1.8rem);
+      font-variant-numeric: tabular-nums;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
     }
-    .sudoku-cell.given { background: #f1f5f9; color: #0f172a; font-weight: 900; }
-    .sudoku-cell.selected { background: #dbeafe; }
-    .sudoku-cell.wrong { color: #dc2626; background: #fee2e2; }
+    .sudoku-cell.given { background: #e2e8f0; color: #0f172a; font-weight: 900; }
+    .sudoku-cell.selected { background: #bfdbfe; box-shadow: inset 0 0 0 2px #2563eb; }
+    .sudoku-cell.wrong { color: #b91c1c; background: #fee2e2; font-weight: 900; }
 
     /* 반응속도 / 연타 대결 */
     .split-arena {
@@ -732,7 +736,7 @@
       { id: "dobble", title: "도블 매칭", emoji: "🎯", desc: "오답 시 +10초 페널티 · 10개", cat: "solo", badge: "1인용" },
       { id: "sacheon", title: "사천성", emoji: "🀄", desc: "외곽 여백 확보 · 연결선 표시", cat: "solo", badge: "1인용" },
       { id: "snake", title: "스네이크", emoji: "🐍", desc: "초반 완속 · 키보드형 방향키", cat: "solo", badge: "1인용" },
-      { id: "memory", title: "메모리 카드", emoji: "🃏", desc: "4×4 짝 맞추기 · 시도 횟수 기록", cat: "solo", badge: "1인용" },
+      { id: "memory", title: "메모리 카드", emoji: "🃏", desc: "4×4 짝 맞추기 · 클리어 시간 기록", cat: "solo", badge: "1인용" },
       { id: "tetris", title: "테트리스 미니", emoji: "🟦", desc: "↓ 하드드롭 · ↑ 회전 · 키보드형", cat: "solo", badge: "1인용" },
       { id: "watersort", title: "워터 소트", emoji: "🧪", desc: "색깔 물병 정리 퍼즐", cat: "solo", badge: "1인용" },
       { id: "flappy", title: "플래피 버드", emoji: "🐦", desc: "탭/스페이스 원버튼 아케이드", cat: "solo", badge: "1인용" },
@@ -1086,12 +1090,15 @@
     /* 10. 메모리 카드 */
     function initMemory() {
       const ICONS=["🐶","🐱","🦊","🐼","🐸","🦁","🍓","⭐"];
-      let cards=[],open=[],matched=new Set(),tries=0,lock=false;
-      gameRoot.innerHTML=`<div class="ctrl-row"><button id="mmNew" class="btn primary" type="button">새 게임</button></div><div class="stage-center"><div id="mmGrid" class="memory-grid"></div></div>`;
-      const grid=gameRoot.querySelector("#mmGrid");
-      function reset(){cards=[...ICONS,...ICONS].sort(()=>Math.random()-0.5);open=[];matched=new Set();tries=0;lock=false;setStatus("시도 0회");render();}
-      function render(){grid.innerHTML="";cards.forEach((ic,i)=>{const b=document.createElement("button");b.type="button";const isOpen=open.includes(i)||matched.has(i);b.className="memory-card"+(isOpen?" open":"")+(matched.has(i)?" matched":"");b.textContent=isOpen?ic:"?";b.onclick=()=>{if(lock||isOpen)return;open.push(i);render();if(open.length===2){tries++;setStatus(`시도 ${tries}회`);const [a,bIdx]=open;if(cards[a]===cards[bIdx]){matched.add(a);matched.add(bIdx);open=[];if(matched.size===cards.length){setStatus(`클리어 (${tries}회) 🎉`,"win");launchFanfare();}render();}else{lock=true;setTimeout(()=>{open=[];lock=false;render();},650);}}};grid.appendChild(b);});}
-      gameRoot.querySelector("#mmNew").onclick=reset;reset();
+      let cards=[],open=[],matched=new Set(),lock=false,startTime=null,elapsedMs=0,timerId=null,cleared=false;
+      gameRoot.innerHTML=`<div class="ctrl-row"><span id="mmTime" class="status-pill">0.0초</span><button id="mmNew" class="btn primary" type="button">새 게임</button></div><div class="stage-center"><div id="mmGrid" class="memory-grid"></div></div>`;
+      const grid=gameRoot.querySelector("#mmGrid"),timeEl=gameRoot.querySelector("#mmTime");
+      const fmt=ms=>`${(ms/1000).toFixed(1)}초`;
+      const stopTimer=()=>{if(timerId){clearInterval(timerId);timerId=null;}};
+      const startTimer=()=>{if(startTime!==null||cleared)return;startTime=performance.now();timerId=setInterval(()=>{elapsedMs=performance.now()-startTime;timeEl.textContent=fmt(elapsedMs);},100);};
+      function reset(){stopTimer();startTime=null;elapsedMs=0;cleared=false;timeEl.textContent="0.0초";cards=[...ICONS,...ICONS].sort(()=>Math.random()-0.5);open=[];matched=new Set();lock=false;setStatus("0 / 8 짝");render();}
+      function render(){grid.innerHTML="";cards.forEach((ic,i)=>{const b=document.createElement("button");b.type="button";const isOpen=open.includes(i)||matched.has(i);b.className="memory-card"+(isOpen?" open":"")+(matched.has(i)?" matched":"");b.textContent=isOpen?ic:"?";b.onclick=()=>{if(lock||isOpen||cleared)return;startTimer();open.push(i);render();if(open.length===2){const [a,bIdx]=open;if(cards[a]===cards[bIdx]){matched.add(a);matched.add(bIdx);open=[];setStatus(`${matched.size/2} / 8 짝`);if(matched.size===cards.length){cleared=true;stopTimer();elapsedMs=startTime!==null?performance.now()-startTime:elapsedMs;timeEl.textContent=fmt(elapsedMs);setStatus(`클리어 (${fmt(elapsedMs)}) 🎉`,"win");launchFanfare();}render();}else{lock=true;setTimeout(()=>{open=[];lock=false;render();},650);}}};grid.appendChild(b);});}
+      gameRoot.querySelector("#mmNew").onclick=reset;reset();return()=>stopTimer();
     }
 
     /* 11. 테트리스 미니 (↓ 하드드롭 즉시 부착 · ↑ 회전) */
@@ -1295,15 +1302,15 @@
     function initOneCard() {
       const SUITS = ["♠","♥","♣","♦"];
       const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
-      let mode = "ai", deck = [], discard = [], hands = [[],[]], turn = 0, activeSuit = "♠", attack = 0, over = false, msg = "", pendingSeven = null;
+      let mode = "ai", deck = [], discard = [], hands = [[],[]], turn = 0, activeSuit = "♠", attack = 0, attackFrom = null, over = false, msg = "", pendingSeven = null;
       gameRoot.innerHTML = `<div class="ctrl-row"><span class="status-pill" style="font-size:0.78rem;">vs AI</span><button id="ocNew" class="btn primary" type="button">새 게임</button></div><div id="ocWrap" class="oc-wrap"></div>`;
       const wrap = gameRoot.querySelector("#ocWrap");
       const isRed = s => s === "♥" || s === "♦";
       function makeDeck() {
         const d = [];
         SUITS.forEach(s => RANKS.forEach(r => d.push({ suit: s, rank: r })));
-        d.push({ suit: "★", rank: "JKR", isJoker: true, color: "blk" });
-        d.push({ suit: "★", rank: "JKR", isJoker: true, color: "red" });
+        d.push({ suit: "★", rank: "JKR", isJoker: true });
+        d.push({ suit: "★", rank: "JKR", isJoker: true });
         for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
         return d;
       }
@@ -1316,9 +1323,18 @@
         return deck.pop();
       }
       function canPlay(card) {
-        if (card.isJoker) return true;
         const top = discard[discard.length - 1];
-        if (attack > 0) return card.rank === "2" || card.rank === "A";
+        if (attack > 0) {
+          if (card.isJoker) return true;
+          if (attackFrom === "JKR") return false;
+          if (attackFrom === "A") return card.rank === "A" && card.suit === activeSuit;
+          // attackFrom === "2"
+          if (card.rank === "2") return true;
+          if (card.rank === "A") return card.suit === activeSuit;
+          return false;
+        }
+        if (card.isJoker) return true;
+        if (top && top.isJoker) return true;
         return card.suit === activeSuit || (top && !top.isJoker && card.rank === top.rank);
       }
       function finishTurn(pIdx, card, extraTurn) {
@@ -1328,9 +1344,10 @@
         if (hands[pIdx].length === 1) {
           msg = pIdx === 0 ? "사용자 원카드!!" : "AI 원카드!!";
         } else if (pIdx === 1) {
-          msg = `AI가 카드 냄 (문양 ${activeSuit})`;
+          const label = card.isJoker ? "조커" : `${activeSuit} ${card.rank}`;
+          msg = `AI가 카드 냄 (${label})`;
         } else {
-          const label = card.isJoker ? (card.color === "red" ? "컬러JKR" : "흑백JKR") : `${card.rank}${card.suit}`;
+          const label = card.isJoker ? "조커" : `${card.rank}${card.suit}`;
           msg = `사용자가 ${label} 냄 (문양 ${activeSuit})`;
         }
         if (!extraTurn) turn = 1 - turn;
@@ -1350,11 +1367,11 @@
         let extraTurn = false;
         if (card.isJoker) {
           attack += 5;
-          activeSuit = card.color === "red" ? "♥" : "♠";
+          attackFrom = "JKR";
         } else {
           activeSuit = card.suit;
-          if (card.rank === "2") attack += 2;
-          else if (card.rank === "A") attack += 3;
+          if (card.rank === "2") { attack += 2; attackFrom = "2"; }
+          else if (card.rank === "A") { attack += 3; attackFrom = "A"; }
           else if (card.rank === "K" || card.rank === "J") extraTurn = true;
           else if (card.rank === "7") {
             if (pIdx === 0) {
@@ -1376,7 +1393,7 @@
         for (let i = 0; i < cnt; i++) hands[pIdx].push(drawOne());
         const actor = pIdx === 0 ? "사용자가" : "AI가";
         msg = `${actor} 카드를 ${cnt}장 먹음`;
-        attack = 0; turn = 1 - turn; render();
+        attack = 0; attackFrom = null; turn = 1 - turn; render();
         if (!over && mode === "ai" && turn === 1) setTimeout(aiStep, 550);
       }
       function aiStep() {
@@ -1389,7 +1406,7 @@
         mode = "ai"; deck = makeDeck(); hands = [[],[]];
         for (let i = 0; i < 7; i++) { hands[0].push(drawOne()); hands[1].push(drawOne()); }
         const first = drawOne(); discard = [first]; activeSuit = first.suit;
-        attack = 0; turn = 0; over = false; pendingSeven = null; msg = "카드를 선택하세요";
+        attack = 0; attackFrom = null; turn = 0; over = false; pendingSeven = null; msg = "카드를 선택하세요";
         setStatus("P1 차례"); render();
       }
       function render() {
@@ -1408,7 +1425,7 @@
             <div class="oc-center-zone" style="flex-direction:column;gap:8px;">
               <div style="display:flex;align-items:center;justify-content:center;gap:18px;">
                 <button id="ocDeck" class="oc-card back" type="button">덱<br>${deck.length}</button>
-                <div class="oc-card ${top.isJoker ? ("joker " + top.color) : (isRed(activeSuit)?"red":"blk")}" style="width:84px;min-width:84px;height:124px;">
+                <div class="oc-card ${top.isJoker ? "joker" : (isRed(activeSuit)?"red":"blk")}" style="width:84px;min-width:84px;height:124px;">
                   <div class="oc-card-top"><span style="color:${isRed(activeSuit)?"#dc2626":"#0f172a"};">${top.isJoker ? "🃏" : activeSuit}</span></div>
                   <div class="oc-card-center" style="font-size:${top.isJoker ? "2.1rem" : "2.1rem"};">${top.isJoker ? "🃏" : top.rank}</div>
                   <div class="oc-card-bot"><span style="color:${isRed(activeSuit)?"#dc2626":"#0f172a"};">${top.isJoker ? "🃏" : activeSuit}</span></div>
@@ -1430,7 +1447,7 @@
         const myTurn = !over && !pendingSeven && !(mode === "ai" && turn === 1);
         viewHand.forEach((c, i) => {
           const b = document.createElement("button"); b.type = "button";
-          const cls = c.isJoker ? `joker ${c.color}` : (isRed(c.suit) ? "red" : "blk");
+          const cls = c.isJoker ? "joker" : (isRed(c.suit) ? "red" : "blk");
           const playCls = myTurn ? (canPlay(c) ? " playable" : " unplayable") : "";
           b.className = `oc-card ${cls}${playCls}`;
           const topSuit = c.isJoker ? "🃏" : c.suit;
