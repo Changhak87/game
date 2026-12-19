@@ -1325,13 +1325,10 @@
       function canPlay(card) {
         const top = discard[discard.length - 1];
         if (attack > 0) {
-          if (card.isJoker) return true;
-          if (attackFrom === "JKR") return false;
-          if (attackFrom === "A") return card.rank === "A" && card.suit === activeSuit;
+          if (attackFrom === "JKR") return !!card.isJoker;
+          if (attackFrom === "A") return !!card.isJoker || (card.rank === "A" && card.suit === activeSuit);
           // attackFrom === "2"
-          if (card.rank === "2") return true;
-          if (card.rank === "A") return card.suit === activeSuit;
-          return false;
+          return !!card.isJoker || card.rank === "2" || (card.rank === "A" && card.suit === activeSuit);
         }
         if (card.isJoker) return true;
         if (top && top.isJoker) return true;
